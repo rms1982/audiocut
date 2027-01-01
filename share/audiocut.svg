@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="title desc">
+  <title id="title">Audiocut</title>
+  <desc id="desc">Ondas de audio separadas por dos guías de corte</desc>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#111318"/>
+  <rect x="3" y="3" width="58" height="58" rx="13" fill="none" stroke="#FFD60A" stroke-opacity=".25"/>
+  <g fill="none" stroke="#FFD60A" stroke-width="4" stroke-linecap="round">
+    <path d="M11 26v12M17 20v24M23 14v36"/>
+    <path d="M41 14v36M47 20v24M53 26v12"/>
+  </g>
+  <g fill="none" stroke="#F5F5F0" stroke-width="2" stroke-linecap="round">
+    <path d="M29 12v40M35 12v40"/>
+    <path d="M25 16h4M33 16h4M25 48h4M33 48h4"/>
+  </g>
+</svg>

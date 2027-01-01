@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Audiocut
+Comment=Trim audio quickly without re-encoding
+Comment[es]=Recorta audio rápidamente sin recodificar
+Comment[da]=Trim lyd hurtigt uden omkodning
+Comment[ar]=قص الصوت بسرعة دون إعادة ترميز
+Exec=audiocut %f
+Icon=audiocut
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+StartupWMClass=audiocut
