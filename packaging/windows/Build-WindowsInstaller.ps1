@@ -12,13 +12,16 @@
 param(
     [Parameter(Mandatory = $true)][string]$QtPath,
     [Parameter(Mandatory = $true)][string]$FfmpegPath,
-    [string]$ProjectRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-    [string]$BuildDir = (Join-Path $ProjectRoot 'build'),
+    # Empty selects the project root two levels above this script. These path
+    # defaults are resolved in the body because $PSScriptRoot is not populated
+    # yet while parameters bind (powershell.exe -File), only once it runs.
+    [string]$ProjectRoot = '',
+    [string]$BuildDir = '',
     [string]$AppExePath = '',
     [string]$AppVersion = '0.1.0',
     # Empty selects a new temporary directory; an explicit directory must be empty.
     [string]$StagingDir = '',
-    [string]$OutputDir = (Join-Path $PSScriptRoot 'dist'),
+    [string]$OutputDir = '',
     [string]$InnoSetupPath = ''
 )
 
@@ -47,6 +50,17 @@ function Resolve-ExistingDirectory {
 }
 
 try {
+    # Resolve the path defaults here, where $PSScriptRoot is populated.
+    if ([string]::IsNullOrWhiteSpace($ProjectRoot)) {
+        $ProjectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    }
+    if ([string]::IsNullOrWhiteSpace($BuildDir)) {
+        $BuildDir = Join-Path $ProjectRoot 'build'
+    }
+    if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+        $OutputDir = Join-Path $PSScriptRoot 'dist'
+    }
+
     if ($AppVersion -notmatch '^\d+(?:\.\d+){1,3}$') {
         throw 'AppVersion must contain one to four numeric components, for example 0.1.0.'
     }
