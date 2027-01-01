@@ -40,3 +40,9 @@ Source: "{#StagedFilesDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 [Icons]
 Name: "{userprograms}\Audiocut"; Filename: "{app}\audiocut.exe"; WorkingDir: "{app}"; IconFilename: "{app}\audiocut.exe"
 Name: "{userdesktop}\Audiocut"; Filename: "{app}\audiocut.exe"; WorkingDir: "{app}"; IconFilename: "{app}\audiocut.exe"
+
+[Registry]
+; Classic per-user verb for files Windows classifies as audio. Windows 11 may
+; place it under "Show more options". The app already accepts `open FILE`.
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\audio\shell\Audiocut"; ValueType: string; ValueName: ""; ValueData: "Recortar con Audiocut"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\audio\shell\Audiocut\command"; ValueType: string; ValueName: ""; ValueData: """{app}\audiocut.exe"" open ""%1"""

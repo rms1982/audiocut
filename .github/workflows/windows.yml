@@ -99,6 +99,39 @@ jobs:
             -InnoSetupPath $env:INNO_SETUP_PATH
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Test installer and context menu
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:GITHUB_WORKSPACE 'packaging\windows\dist\audiocut-windows-setup.exe'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Audiocut'
+          $key = 'HKCU:\Software\Classes\SystemFileAssociations\audio\shell\Audiocut'
+          $expectedCommand = '"' + (Join-Path $installDir 'audiocut.exe') + '" open "%1"'
+
+          $install = Start-Process -FilePath $setup `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1') -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed with exit code $($install.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $installDir 'audiocut.exe') -PathType Leaf)) {
+            throw 'The per-user installation did not create audiocut.exe.'
+          }
+          $verb = (Get-Item -LiteralPath $key).GetValue('')
+          if ($verb -ne 'Recortar con Audiocut') { throw "Unexpected context-menu label: $verb" }
+          $command = (Get-Item -LiteralPath "$key\command").GetValue('')
+          if ($command -ne $expectedCommand) {
+            throw "Unexpected context-menu command: $command (expected: $expectedCommand)"
+          }
+
+          $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'unins*.exe' -File | Select-Object -First 1
+          if ($null -eq $uninstaller) { throw 'The installer did not create an uninstaller.' }
+          $uninstall = Start-Process -FilePath $uninstaller.FullName `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1') -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstall.ExitCode)." }
+          $deadline = [DateTime]::UtcNow.AddSeconds(15)
+          while ((Test-Path -LiteralPath $key) -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+          }
+          if (Test-Path -LiteralPath $key) { throw 'The context-menu key remained after uninstall.' }
+
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:

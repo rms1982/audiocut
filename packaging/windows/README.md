@@ -43,6 +43,14 @@ The installer installs under `%LOCALAPPDATA%\Audiocut`, creates Start Menu and
 Desktop shortcuts, and closes running app instances. No administrator account is
 required.
 
+It also registers the per-user classic verb **Recortar con Audiocut** under
+`HKCU\Software\Classes\SystemFileAssociations\audio\shell\Audiocut`. The command
+is `audiocut.exe open "%1"`, so the selected file opens directly and paths with
+spaces are preserved. The verb applies to file types Windows classifies as audio,
+may appear under **Show more options** in Windows 11, and is removed on uninstall.
+The Windows CI installs the generated setup, checks the label and command, then
+uninstalls it and verifies that the registry key is removed.
+
 ## Unsigned development and signing
 
 **An unsigned development installer is not distributable through the updater.**

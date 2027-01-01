@@ -95,6 +95,11 @@ idioma del sistema. El empaquetado incluye FFmpeg junto al ejecutable. La
 compilación de desarrollo no está firmada; distribuirla y actualizarla requiere
 un instalador con una firma Authenticode válida.
 
+El instalador por usuario añade **«Recortar con Audiocut»** al menú contextual de
+los archivos que Windows reconoce como audio y abre el seleccionado directamente.
+En Windows 11 puede aparecer dentro de **«Mostrar más opciones»**. La entrada se
+elimina al desinstalar la aplicación.
+
 Las instrucciones de compilación, instalador por usuario y actualizador están en
 [packaging/windows/README.md](packaging/windows/README.md).
 
