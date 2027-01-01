@@ -12,13 +12,16 @@ permissions:
 jobs:
   build:
     name: Build and test Windows installer
-    runs-on: windows-latest
+    # Keep the runner and generator aligned with Qt's msvc2022_64 kit.
+    runs-on: windows-2022
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          vsversion: '2022'
 
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
@@ -40,22 +43,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $visualStudioVersion = (& $vswhere -latest -products * -prerelease -requires Microsoft.Component.MSBuild -property installationVersion | Select-Object -First 1).Trim()
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($visualStudioVersion)) {
-            throw 'Could not determine the installed Visual Studio version.'
-          }
-          $major = ([version]$visualStudioVersion).Major
-          $generators = @{
-            16 = 'Visual Studio 16 2019'
-            17 = 'Visual Studio 17 2022'
-            18 = 'Visual Studio 18 2026'
-          }
-          if (-not $generators.ContainsKey($major)) {
-            throw "Unsupported Visual Studio major version: $major"
-          }
-          $generator = $generators[$major]
-          cmake -S . -B build -G $generator -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
