@@ -91,4 +91,4 @@ cmake --install build --prefix ~/.local
 ## Licencia
 
 MIT. Las partes adaptadas de Omacut conservan su atribución en el código y en
-`LICENSE`.
+`NOTICE`.
