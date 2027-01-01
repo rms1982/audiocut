@@ -41,7 +41,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $visualStudioVersion = (& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationVersion | Select-Object -First 1).Trim()
+          $visualStudioVersion = (& $vswhere -latest -products * -prerelease -requires Microsoft.Component.MSBuild -property installationVersion | Select-Object -First 1).Trim()
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($visualStudioVersion)) {
             throw 'Could not determine the installed Visual Studio version.'
           }
