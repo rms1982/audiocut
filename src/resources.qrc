@@ -5,6 +5,7 @@
         <file alias="NudgeButton.qml">NudgeButton.qml</file>
         <file alias="Format.js">Format.js</file>
         <file alias="audiocut.svg">../share/audiocut.svg</file>
+        <file alias="audiocut.ico">../share/audiocut.ico</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/ar.json">i18n/ar.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

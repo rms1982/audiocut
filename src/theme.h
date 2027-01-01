@@ -50,6 +50,7 @@ private:
     void refreshRounding();
 
     QString m_directory;
+    bool m_systemTheme = false;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
     QFileSystemWatcher m_watcher;

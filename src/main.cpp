@@ -1,6 +1,7 @@
 // audiocut — trim audio quickly, with an optional sample-accurate export.
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
@@ -11,9 +12,16 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QProcess>
 #include <QTextStream>
 #include <QTimer>
 #include <QUrl>
+
+#ifdef Q_OS_WIN
+#include <QApplication>
+#include <windows.h>
+#include <cstdio>
+#endif
 
 #include "backend.h"
 #include "ffmpeg.h"
@@ -21,6 +29,21 @@
 #include "translator.h"
 
 namespace {
+
+#ifdef Q_OS_WIN
+using AudiocutApplication = QApplication;
+#else
+using AudiocutApplication = QGuiApplication;
+#endif
+
+#ifdef Q_OS_WIN
+void attachConsoleForCli() {
+    if (AttachConsole(ATTACH_PARENT_PROCESS) || AllocConsole()) {
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
+    }
+}
+#endif
 
 QString optionValue(const QStringList &arguments, const QString &name) {
     for (qsizetype i = 2; i < arguments.size(); ++i) {
@@ -134,6 +157,12 @@ int main(int argc, char *argv[]) {
         arguments.append(QString::fromLocal8Bit(argv[i]));
 
     const QString first = arguments.value(0);
+#ifdef Q_OS_WIN
+    if (first == QStringLiteral("check") || first == QStringLiteral("export")
+        || first == QStringLiteral("--help") || first == QStringLiteral("-h")
+        || first == QStringLiteral("--version") || first.startsWith(QLatin1Char('-')))
+        attachConsoleForCli();
+#endif
     if (first == QStringLiteral("check") || first == QStringLiteral("export")) {
         QCoreApplication app(argc, argv);
         return runCli(app);
@@ -153,11 +182,18 @@ int main(int argc, char *argv[]) {
         return cliFailure(QStringLiteral("Unknown option: %1").arg(first), false);
     }
 
-    QGuiApplication app(argc, argv);
+    AudiocutApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("audiocut"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
+#ifdef Q_OS_WIN
+    QIcon windowIcon(QStringLiteral(":/audiocut.ico"));
+    if (windowIcon.isNull())
+        windowIcon = QIcon(QStringLiteral(":/audiocut.svg"));
+    app.setWindowIcon(windowIcon);
+#else
     app.setDesktopFileName(QStringLiteral("audiocut"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("audiocut"), QIcon(QStringLiteral(":/audiocut.svg"))));
+#endif
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
     Translator translator;
@@ -180,6 +216,27 @@ int main(int argc, char *argv[]) {
         backend.load(QUrl::fromLocalFile(path));
     }
 
+#ifdef Q_OS_WIN
+    if (!qEnvironmentVariableIsSet("AUDIOCUT_DISABLE_UPDATER")
+        && !qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
+        const QString updater = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("updater.ps1"));
+        if (QFileInfo::exists(updater)) {
+            QTimer::singleShot(2000, &app, [updater]() {
+                // Only the bundled script is started. It verifies both the
+                // download hash and Authenticode signature before installation.
+                QProcess::startDetached(QStringLiteral("powershell.exe"), {
+                    QStringLiteral("-NoProfile"),
+                    QStringLiteral("-ExecutionPolicy"), QStringLiteral("RemoteSigned"),
+                    QStringLiteral("-WindowStyle"), QStringLiteral("Hidden"),
+                    QStringLiteral("-File"), updater,
+                    QCoreApplication::applicationVersion(),
+                });
+            });
+        }
+    }
+#endif
+
+#ifndef Q_OS_WIN
     // `omarchy agent look app` uses these variables to render and drive the
     // real window offscreen without changing the user's desktop.
     if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
@@ -207,6 +264,7 @@ int main(int argc, char *argv[]) {
             QCoreApplication::quit();
         });
     }
+#endif
 
     return app.exec();
 }

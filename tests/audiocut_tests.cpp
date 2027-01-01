@@ -29,10 +29,12 @@ bool write(const QString &path, const QByteArray &contents) {
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
 }
 
+#ifndef Q_OS_WIN
 int lines(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
 }
+#endif
 
 // The window's item with this objectName. What a Repeater, ListView or Loader
 // makes isn't a QObject child of the window, so findChild never finds it; walk
@@ -67,6 +69,7 @@ void dragItem(QQuickWindow *window, QQuickItem *item, const QPoint &delta) {
     QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
 }
 
+#ifndef Q_OS_WIN
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
@@ -75,6 +78,7 @@ QString fakeHyprctl(const QString &directory) {
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
+#endif
 
 QJsonObject readCatalog(const QString &path) {
     QFile file(path);
@@ -386,6 +390,7 @@ private slots:
         QVERIFY(theme.light());
     }
 
+#ifndef Q_OS_WIN
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         // The fake Hyprland lives outside the theme directory, whose changes
         // the Theme also follows.
@@ -428,6 +433,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
         QTRY_COMPARE(theme.radius(), 8);
     }
+#endif
 
     void translatorFallsBackToEnglish() {
         QTemporaryDir dir;

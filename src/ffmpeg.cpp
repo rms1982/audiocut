@@ -16,6 +16,10 @@
 #include <cmath>
 #include <cstdio>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace ffmpeg {
 namespace {
 
@@ -48,10 +52,32 @@ QString seconds(double value) {
     return QString::number(value, 'f', 6);
 }
 
+bool samePath(const QString &a, const QString &b) {
+#ifdef Q_OS_WIN
+    return QString::compare(a, b, Qt::CaseInsensitive) == 0;
+#else
+    return a == b;
+#endif
+}
+
 } // namespace
 
 QString toolPath(const QString &tool) {
-    return QStandardPaths::findExecutable(tool);
+#ifdef Q_OS_WIN
+    // The Windows installer bundles FFmpeg beside the application. Prefer that
+    // copy so a different system FFmpeg cannot change export behavior.
+    const QString bundled = QDir(QCoreApplication::applicationDirPath()).filePath(tool + QStringLiteral(".exe"));
+    if (QFileInfo(bundled).isFile())
+        return bundled;
+#endif
+    const QString systemTool = QStandardPaths::findExecutable(tool);
+    if (!systemTool.isEmpty())
+        return systemTool;
+#ifdef Q_OS_WIN
+    return QStandardPaths::findExecutable(tool + QStringLiteral(".exe"));
+#else
+    return systemTool;
+#endif
 }
 
 AudioInfo probe(const QString &path) {
@@ -249,8 +275,8 @@ bool exportFile(const QString &source, const QString &destination,
 
     const QString canonicalSource = QFileInfo(sourcePath).canonicalFilePath();
     const QString canonicalDestination = QFileInfo(destinationPath).canonicalFilePath();
-    if (sourcePath == destinationPath
-        || (!canonicalSource.isEmpty() && canonicalSource == canonicalDestination))
+    if (samePath(sourcePath, destinationPath)
+        || (!canonicalSource.isEmpty() && samePath(canonicalSource, canonicalDestination)))
         return fail(QObject::tr("The original file cannot be overwritten. Choose another destination."));
 
     const QString ffmpegBin = toolPath(QStringLiteral("ffmpeg"));
@@ -283,10 +309,19 @@ bool exportFile(const QString &source, const QString &destination,
     if (!QFileInfo::exists(temporaryPath) || QFileInfo(temporaryPath).size() <= 0)
         return fail(QObject::tr("ffmpeg produced an empty audio file."));
 
+#ifdef Q_OS_WIN
+    const auto moved = MoveFileExW(
+        reinterpret_cast<const wchar_t *>(temporaryPath.utf16()),
+        reinterpret_cast<const wchar_t *>(destinationPath.utf16()),
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!moved)
+        return fail(QObject::tr("Could not move the exported file into place."));
+#else
     const QByteArray from = QFile::encodeName(temporaryPath);
     const QByteArray to = QFile::encodeName(destinationPath);
     if (std::rename(from.constData(), to.constData()) != 0)
         return fail(QObject::tr("Could not move the exported file into place."));
+#endif
     return true;
 }
 

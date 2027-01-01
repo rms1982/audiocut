@@ -13,29 +13,49 @@
 #include <cmath>
 
 #include "filepicker.h"
+#ifdef Q_OS_WIN
+#include "winfilepicker.h"
+#else
 #include "portalfilepicker.h"
+#endif
 
 namespace {
 constexpr double kMinimumSelection = 0.05;
 
+FilePicker *createFilePicker() {
+#ifdef Q_OS_WIN
+    return new WinFilePicker();
+#else
+    return new PortalFilePicker();
+#endif
+}
+
+bool samePath(const QString &a, const QString &b) {
+#ifdef Q_OS_WIN
+    return QString::compare(a, b, Qt::CaseInsensitive) == 0;
+#else
+    return a == b;
+#endif
+}
+
 bool sameFile(const QString &a, const QString &b) {
     const QString absoluteA = QFileInfo(a).absoluteFilePath();
     const QString absoluteB = QFileInfo(b).absoluteFilePath();
-    if (absoluteA == absoluteB)
+    if (samePath(absoluteA, absoluteB))
         return true;
     const QString canonicalA = QFileInfo(a).canonicalFilePath();
     const QString canonicalB = QFileInfo(b).canonicalFilePath();
-    return !canonicalA.isEmpty() && canonicalA == canonicalB;
+    return !canonicalA.isEmpty() && samePath(canonicalA, canonicalB);
 }
 }
 
 Backend::Backend(QObject *parent)
-    : Backend(new PortalFilePicker(), true, parent) {}
+    : Backend(createFilePicker(), true, parent) {}
 
 Backend::Backend(FilePicker *filePicker, bool playbackEnabled, QObject *parent)
     : QObject(parent), m_filePicker(filePicker), m_playbackEnabled(playbackEnabled) {
     if (!m_filePicker)
-        m_filePicker = new PortalFilePicker();
+        m_filePicker = createFilePicker();
     if (!m_filePicker->parent())
         m_filePicker->setParent(this);
     wireFilePicker();

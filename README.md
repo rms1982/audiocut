@@ -88,6 +88,16 @@ exportan WAV reales en los dos modos. Para probar la instalación local:
 cmake --install build --prefix ~/.local
 ```
 
+## Windows 11
+
+El puerto nativo usa Qt 6/Widgets para los diálogos de archivos, la paleta y el
+idioma del sistema. El empaquetado incluye FFmpeg junto al ejecutable. La
+compilación de desarrollo no está firmada; distribuirla y actualizarla requiere
+un instalador con una firma Authenticode válida.
+
+Las instrucciones de compilación, instalador por usuario y actualizador están en
+[packaging/windows/README.md](packaging/windows/README.md).
+
 ## Licencia
 
 MIT. Las partes adaptadas de Omacut conservan su atribución en el código y en
