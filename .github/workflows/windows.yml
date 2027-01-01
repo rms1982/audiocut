@@ -36,8 +36,35 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          winget install --id Gyan.FFmpeg -e --silent --accept-package-agreements --accept-source-agreements
-          winget install --id JRSoftware.InnoSetup -e --silent --accept-package-agreements --accept-source-agreements
+          $depsDir = Join-Path $env:RUNNER_TEMP 'audiocut-deps'
+          [void][System.IO.Directory]::CreateDirectory($depsDir)
+
+          $ffmpegZip = Join-Path $depsDir 'ffmpeg.zip'
+          Invoke-WebRequest `
+            -Uri 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip' `
+            -OutFile $ffmpegZip
+          $ffmpegRoot = Join-Path $depsDir 'ffmpeg'
+          Expand-Archive -LiteralPath $ffmpegZip -DestinationPath $ffmpegRoot -Force
+          $ffmpegExe = Get-ChildItem -LiteralPath $ffmpegRoot -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if ($null -eq $ffmpegExe) { throw 'Could not locate ffmpeg.exe in the downloaded FFmpeg archive.' }
+          $ffmpegDir = Split-Path -Parent $ffmpegExe.FullName
+          if (-not (Test-Path -LiteralPath (Join-Path $ffmpegDir 'ffprobe.exe') -PathType Leaf)) {
+            throw 'The downloaded FFmpeg archive does not contain ffprobe.exe beside ffmpeg.exe.'
+          }
+          'FFMPEG_DIR={0}' -f $ffmpegDir | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $innoExe = Join-Path $depsDir 'innosetup-6.7.3.exe'
+          Invoke-WebRequest `
+            -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' `
+            -OutFile $innoExe
+          $innoDir = Join-Path $depsDir 'innosetup'
+          $install = Start-Process -FilePath $innoExe `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1', "/DIR=$innoDir") `
+            -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Inno Setup installation failed with exit code $($install.ExitCode)." }
+          $iscc = Join-Path $innoDir 'ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "ISCC.exe was not installed at $iscc." }
+          'INNO_SETUP_PATH={0}' -f $iscc | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Configure, build and test
         shell: pwsh
@@ -54,14 +81,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $ffmpeg = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Gyan.FFmpeg*" -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $ffmpeg) { throw 'Could not locate ffmpeg.exe after the winget installation.' }
-          $ffmpegDir = Split-Path -Parent $ffmpeg.FullName
+          $ffmpegDir = $env:FFMPEG_DIR
+          if ([string]::IsNullOrWhiteSpace($ffmpegDir) -or -not (Test-Path -LiteralPath (Join-Path $ffmpegDir 'ffmpeg.exe') -PathType Leaf)) {
+            throw 'FFMPEG_DIR was not provided by the dependency installation step.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:INNO_SETUP_PATH)) { throw 'INNO_SETUP_PATH was not provided by the dependency installation step.' }
           & powershell -NoProfile -File packaging/windows/Build-WindowsInstaller.ps1 `
             -QtPath $env:QT_ROOT_DIR `
             -FfmpegPath $ffmpegDir `
             -AppExePath "$env:GITHUB_WORKSPACE\build\bin\audiocut.exe" `
-            -AppVersion '0.1.0'
+            -AppVersion '0.1.0' `
+            -InnoSetupPath $env:INNO_SETUP_PATH
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows installer
