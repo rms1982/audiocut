@@ -95,7 +95,7 @@ jobs:
             -QtPath $env:QT_ROOT_DIR `
             -FfmpegPath $ffmpegDir `
             -AppExePath "$env:GITHUB_WORKSPACE\build\bin\audiocut.exe" `
-            -AppVersion '0.2.0' `
+            -AppVersion '0.2.1' `
             -InnoSetupPath $env:INNO_SETUP_PATH
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -125,7 +125,7 @@ jobs:
             Where-Object { $_.GetValue('DisplayName') -eq 'Audiocut' } | Select-Object -First 1
           if ($null -eq $uninstallEntry) { throw 'The installed application has no uninstall registry entry.' }
           $displayVersion = $uninstallEntry.GetValue('DisplayVersion')
-          if ($displayVersion -ne '0.2.0') { throw "Unexpected installed version: $displayVersion" }
+          if ($displayVersion -ne '0.2.1') { throw "Unexpected installed version: $displayVersion" }
           $updaterPath = Join-Path $installDir 'updater.ps1'
           $tokens = $null
           $parseErrors = $null

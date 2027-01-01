@@ -18,7 +18,7 @@ param(
     [string]$ProjectRoot = '',
     [string]$BuildDir = '',
     [string]$AppExePath = '',
-    [string]$AppVersion = '0.2.0',
+    [string]$AppVersion = '0.2.1',
     # Empty selects a new temporary directory; an explicit directory must be empty.
     [string]$StagingDir = '',
     [string]$OutputDir = '',
@@ -62,7 +62,7 @@ try {
     }
 
     if ($AppVersion -notmatch '^\d+(?:\.\d+){1,3}$') {
-        throw 'AppVersion must contain one to four numeric components, for example 0.2.0.'
+        throw 'AppVersion must contain one to four numeric components, for example 0.2.1.'
     }
 
     $projectRoot = Resolve-ExistingDirectory -Path $ProjectRoot -Description 'Project root'

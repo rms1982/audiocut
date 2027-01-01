@@ -13,7 +13,7 @@ They do not change the application source.
 
 Use Windows 11 x64, a C++17/MSVC build of Audiocut, a matching Qt6 MSVC kit,
 FFmpeg with `ffmpeg.exe` and `ffprobe.exe`, and Inno Setup 6 (`ISCC.exe`).
-The app currently reports version `0.2.0`; pass `-AppVersion` when that version
+The app currently reports version `0.2.1`; pass `-AppVersion` when that version
 changes, and update the default in `audiocut.iss` if desired.
 
 Build the app first, for example:
@@ -25,7 +25,7 @@ powershell -NoProfile -File packaging/windows/Build-WindowsInstaller.ps1 `
   -QtPath 'C:\Qt\6.8.3\msvc2022_64' `
   -FfmpegPath 'C:\Tools\ffmpeg' `
   -AppExePath 'C:\audiocut\build\bin\audiocut.exe' `
-  -AppVersion '0.2.0'
+  -AppVersion '0.2.1'
 ```
 
 `QtPath` can be the kit root or its `bin` directory. `FfmpegPath` can contain
@@ -70,7 +70,7 @@ approved local policy or sign the script instead.
 ## Release assets and update flow
 
 Publish the latest release to `rms1982/audiocut` with a version tag such as
-`v0.2.0` and exactly these assets:
+`v0.2.1` and exactly these assets:
 
 ```text
 audiocut-windows-setup.exe

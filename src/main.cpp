@@ -176,7 +176,7 @@ int main(int argc, char *argv[]) {
     }
     if (first == QStringLiteral("--version")) {
         QCoreApplication app(argc, argv);
-        QTextStream(stdout) << QStringLiteral("audiocut 0.2.0\n");
+        QTextStream(stdout) << QStringLiteral("audiocut 0.2.1\n");
         return 0;
     }
     if (first.startsWith(QLatin1Char('-'))) {
@@ -186,7 +186,7 @@ int main(int argc, char *argv[]) {
 
     AudiocutApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("audiocut"));
-    app.setApplicationVersion(QStringLiteral("0.2.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.1"));
 #ifdef Q_OS_WIN
     QIcon windowIcon(QStringLiteral(":/audiocut.ico"));
     if (windowIcon.isNull())
