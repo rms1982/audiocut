@@ -473,6 +473,14 @@ private slots:
         QCOMPARE(translator.translate("Main", "Save"), QString("Guardar"));
     }
 
+#ifdef Q_OS_WIN
+    void translatorUsesSystemUiLanguage() {
+        Translator translator;
+        QVERIFY(!translator.language().contains(QLatin1Char('_')));
+        QVERIFY(!translator.isEmpty());
+    }
+#endif
+
     void translatorSeesAFirstPick() {
         // Before the first pick there is no ~/.config/omarchy to watch.
         QTemporaryDir dir;

@@ -51,6 +51,10 @@ may appear under **Show more options** in Windows 11, and is removed on uninstal
 The Windows CI installs the generated setup, checks the label and command, then
 uninstalls it and verifies that the registry key is removed.
 
+The application selects **FluentWinUI3** on Windows and follows
+`QLocale::uiLanguages()` for translations. `WindowsStyle.qml` makes the Fluent
+plugin visible to `windeployqt`; Omarchy builds continue to use Material.
+
 ## Unsigned development and signing
 
 The development installer is unsigned, so Windows may show a SmartScreen
