@@ -71,6 +71,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # The test executable loads Qt's DLLs and shells out to ffprobe/ffmpeg,
+          # but neither install-qt-action nor the dependency step puts those
+          # directories on PATH, so add them for this step's child processes.
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:FFMPEG_DIR;$env:PATH"
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
