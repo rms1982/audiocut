@@ -29,6 +29,7 @@ public:
                       int n = -1) const override;
 
     static QString readLanguage(const QString &path);
+    static QString normalizeLanguageCode(QString code);
     static QString pluralCategory(const QString &language, long long count);
     static QLocale formatLocale(const QString &language);
 

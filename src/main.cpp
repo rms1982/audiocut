@@ -196,7 +196,11 @@ int main(int argc, char *argv[]) {
     app.setDesktopFileName(QStringLiteral("audiocut"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("audiocut"), QIcon(QStringLiteral(":/audiocut.svg"))));
 #endif
+#ifdef Q_OS_WIN
+    QQuickStyle::setStyle(QStringLiteral("FluentWinUI3"));
+#else
     QQuickStyle::setStyle(QStringLiteral("Material"));
+#endif
 
     Translator translator;
     app.installTranslator(&translator);

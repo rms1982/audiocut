@@ -3,6 +3,8 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="Waveform.qml">Waveform.qml</file>
         <file alias="NudgeButton.qml">NudgeButton.qml</file>
+        <file alias="MaterialStyle.qml">MaterialStyle.qml</file>
+        <file alias="WindowsStyle.qml">WindowsStyle.qml</file>
         <file alias="Format.js">Format.js</file>
         <file alias="audiocut.svg">../share/audiocut.svg</file>
         <file alias="audiocut.ico">../share/audiocut.ico</file>

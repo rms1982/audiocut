@@ -260,7 +260,13 @@ class AudiocutTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void initTestCase() {
+#ifdef Q_OS_WIN
+        QQuickStyle::setStyle("FluentWinUI3");
+#else
+        QQuickStyle::setStyle("Material");
+#endif
+    }
 
     void probeReadsAudioAndWaveform() {
         QTemporaryDir dir;
@@ -455,6 +461,18 @@ private slots:
         QVERIFY(translator.translate("Main", "Quit").isNull());
     }
 
+    void translatorNormalizesLocaleCodes() {
+        QCOMPARE(Translator::normalizeLanguageCode(" es_ES "), QString("es-ES"));
+        QCOMPARE(Translator::normalizeLanguageCode("pt_BR"), QString("pt-BR"));
+
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "es_ES\n"));
+        QVERIFY(write(dir.path() + "/es.json", R"({"Save": "Guardar"})"));
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("es-ES"));
+        QCOMPARE(translator.translate("Main", "Save"), QString("Guardar"));
+    }
+
     void translatorSeesAFirstPick() {
         // Before the first pick there is no ~/.config/omarchy to watch.
         QTemporaryDir dir;
@@ -571,6 +589,11 @@ private slots:
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
+#ifdef Q_OS_WIN
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("FluentWinUI3"));
+#else
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("Material"));
+#endif
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));

@@ -23,6 +23,25 @@ QString defaultLanguageFile(const QString &requested) {
 #endif
 }
 
+#ifdef Q_OS_WIN
+QString catalogLanguage(const QString &catalogDirectory) {
+    // uiLanguages reflects the display-language preference, not just the
+    // regional format. Prefer the first language for which we have a catalog,
+    // including a base-language fallback such as es for es-ES.
+    const QStringList preferences = QLocale::system().uiLanguages();
+    for (const QString &preference : preferences) {
+        const QString code = Translator::normalizeLanguageCode(preference);
+        const QString base = code.section('-', 0, 0);
+        if (QFile::exists(catalogDirectory + "/" + code + ".json")
+            || QFile::exists(catalogDirectory + "/" + base + ".json"))
+            return code;
+    }
+    // QLocale::name() uses an underscore by default (for example es_ES),
+    // while catalog names use BCP-47 dashes (es-ES).
+    return Translator::normalizeLanguageCode(QLocale::system().name());
+}
+#endif
+
 } // namespace
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
@@ -55,12 +74,18 @@ Translator::~Translator() {
         QCoreApplication::removeTranslator(this);
 }
 
+QString Translator::normalizeLanguageCode(QString code) {
+    code = code.trimmed();
+    code.replace(QLatin1Char('_'), QLatin1Char('-'));
+    return code;
+}
+
 // One registry code on the first line; anything else, or no file, is English.
 QString Translator::readLanguage(const QString &path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return "en";
-    const QString code = QString::fromUtf8(file.readLine()).trimmed();
+    const QString code = normalizeLanguageCode(QString::fromUtf8(file.readLine()));
     static const QRegularExpression valid("^[a-z]{2,3}(-[A-Za-z]{2})?$");
     return valid.match(code).hasMatch() ? code : "en";
 }
@@ -149,7 +174,7 @@ void Translator::reload() {
 
     // Catalogs are compiled in, so only a different language needs a reload.
 #ifdef Q_OS_WIN
-    const QString language = m_languageFile.isEmpty() ? QLocale::system().name() : readLanguage(m_languageFile);
+    const QString language = m_languageFile.isEmpty() ? catalogLanguage(m_catalogDirectory) : readLanguage(m_languageFile);
 #else
     const QString language = readLanguage(m_languageFile);
 #endif
