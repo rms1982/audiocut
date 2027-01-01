@@ -30,7 +30,8 @@ jobs:
           target: 'desktop'
           arch: 'win64_msvc2022_64'
           dir: '${{ runner.temp }}/qt'
-          archives: 'qtbase qtsvg qtdeclarative qtquickcontrols2 qtmultimedia'
+          archives: 'qtbase qtsvg qtdeclarative'
+          modules: 'qtmultimedia'
 
       - name: Install FFmpeg and Inno Setup
         shell: pwsh
