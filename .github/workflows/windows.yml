@@ -121,10 +121,11 @@ jobs:
             throw "Unexpected context-menu command: $command (expected: $expectedCommand)"
           }
 
-          $versionOutput = & (Join-Path $installDir 'audiocut.exe') --version 2>&1 | Out-String
-          if ($versionOutput -notmatch 'audiocut\s+0\.2\.0') {
-            throw "Unexpected installed version output: $versionOutput"
-          }
+          $uninstallEntry = Get-ChildItem -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+            Where-Object { $_.GetValue('DisplayName') -eq 'Audiocut' } | Select-Object -First 1
+          if ($null -eq $uninstallEntry) { throw 'The installed application has no uninstall registry entry.' }
+          $displayVersion = $uninstallEntry.GetValue('DisplayVersion')
+          if ($displayVersion -ne '0.2.0') { throw "Unexpected installed version: $displayVersion" }
           $updaterPath = Join-Path $installDir 'updater.ps1'
           $tokens = $null
           $parseErrors = $null
