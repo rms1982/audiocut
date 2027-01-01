@@ -19,6 +19,8 @@
 
 #ifdef Q_OS_WIN
 #include <QApplication>
+// Keep windows.h from defining min/max macros that break std::min/std::max.
+#define NOMINMAX
 #include <windows.h>
 #include <cstdio>
 #endif
