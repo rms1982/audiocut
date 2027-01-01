@@ -176,7 +176,7 @@ int main(int argc, char *argv[]) {
     }
     if (first == QStringLiteral("--version")) {
         QCoreApplication app(argc, argv);
-        QTextStream(stdout) << QStringLiteral("audiocut 0.1.0\n");
+        QTextStream(stdout) << QStringLiteral("audiocut 0.2.0\n");
         return 0;
     }
     if (first.startsWith(QLatin1Char('-'))) {
@@ -186,7 +186,7 @@ int main(int argc, char *argv[]) {
 
     AudiocutApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("audiocut"));
-    app.setApplicationVersion(QStringLiteral("0.1.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.0"));
 #ifdef Q_OS_WIN
     QIcon windowIcon(QStringLiteral(":/audiocut.ico"));
     if (windowIcon.isNull())
@@ -224,8 +224,8 @@ int main(int argc, char *argv[]) {
         const QString updater = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("updater.ps1"));
         if (QFileInfo::exists(updater)) {
             QTimer::singleShot(2000, &app, [updater]() {
-                // Only the bundled script is started. It verifies both the
-                // download hash and Authenticode signature before installation.
+                // Only the bundled script is started. It offers a download
+                // link and never installs an update automatically.
                 QProcess::startDetached(QStringLiteral("powershell.exe"), {
                     QStringLiteral("-NoProfile"),
                     QStringLiteral("-ExecutionPolicy"), QStringLiteral("RemoteSigned"),

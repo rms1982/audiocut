@@ -92,8 +92,10 @@ cmake --install build --prefix ~/.local
 
 El puerto nativo usa Qt 6/Widgets para los diálogos de archivos, la paleta y el
 idioma del sistema. El empaquetado incluye FFmpeg junto al ejecutable. La
-compilación de desarrollo no está firmada; distribuirla y actualizarla requiere
-un instalador con una firma Authenticode válida.
+compilación de desarrollo se publica sin firma, por lo que Windows puede mostrar
+una advertencia de SmartScreen. Al abrir la app, el actualizador comprueba si hay
+una versión posterior y ofrece su enlace de descarga; **no instala nada
+automáticamente**.
 
 El instalador por usuario añade **«Recortar con Audiocut»** al menú contextual de
 los archivos que Windows reconoce como audio y abre el seleccionado directamente.

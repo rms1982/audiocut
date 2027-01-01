@@ -7,13 +7,13 @@ They do not change the application source.
 
 - `Build-WindowsInstaller.ps1` — deploys an existing build and runs Inno Setup.
 - `audiocut.iss` — per-user Inno Setup definition.
-- `updater.ps1` — per-launch update check and verified installer launcher.
+- `updater.ps1` — per-launch update check and download-link prompt.
 
 ## Prerequisites
 
 Use Windows 11 x64, a C++17/MSVC build of Audiocut, a matching Qt6 MSVC kit,
 FFmpeg with `ffmpeg.exe` and `ffprobe.exe`, and Inno Setup 6 (`ISCC.exe`).
-The app currently reports version `0.1.0`; pass `-AppVersion` when that version
+The app currently reports version `0.2.0`; pass `-AppVersion` when that version
 changes, and update the default in `audiocut.iss` if desired.
 
 Build the app first, for example:
@@ -25,7 +25,7 @@ powershell -NoProfile -File packaging/windows/Build-WindowsInstaller.ps1 `
   -QtPath 'C:\Qt\6.8.3\msvc2022_64' `
   -FfmpegPath 'C:\Tools\ffmpeg' `
   -AppExePath 'C:\audiocut\build\bin\audiocut.exe' `
-  -AppVersion '0.1.0'
+  -AppVersion '0.2.0'
 ```
 
 `QtPath` can be the kit root or its `bin` directory. `FfmpegPath` can contain
@@ -53,13 +53,12 @@ uninstalls it and verifies that the registry key is removed.
 
 ## Unsigned development and signing
 
-**An unsigned development installer is not distributable through the updater.**
-The updater deliberately rejects an installer without a valid Authenticode
-signature. Obtain a code-signing certificate and sign
-`audiocut-windows-setup.exe` before publishing a release; sign the other
-distributed executables and `updater.ps1` as appropriate for your release
-process. For production, also pin the expected publisher or certificate
-thumbprint in the updater so a different valid certificate is not accepted.
+The development installer is unsigned, so Windows may show a SmartScreen
+warning. The updater only offers a download link: it does not download or execute
+the installer and therefore does not require Authenticode to show a notification.
+Users should download only from the official Audiocut release and can compare the
+file with the published `.sha256` asset before running it manually. Code signing
+remains recommended for public distribution.
 
 Do not use `-ExecutionPolicy Bypass` to work around script policy. Use an
 approved local policy or sign the script instead.
@@ -80,14 +79,14 @@ optionally followed by the executable name.
 
 Each time Audiocut starts, it runs `updater.ps1` with the current app version.
 The script can also read that version from `audiocut.exe --version` as a fallback,
-and queries GitHub's latest release,
-and does nothing when no newer version exists. For a newer version it downloads
-the two assets to a temporary directory, verifies SHA256 and Authenticode, and
-only then shows a Spanish/English Yes/No prompt (No/Reject is the default).
-Accept starts the installer with `/VERYSILENT /NORESTART /SP-1`; Reject does not
-start it. An unsigned or corrupt download is never executed.
+and queries GitHub's latest release. It does nothing when no newer version exists.
+For a newer version it checks the release assets and validates that the download
+URL is HTTPS on `github.com`, then shows a Spanish/English Yes/No prompt containing
+the link (No/Reject is the default). Accept opens that link in the default
+browser; Reject does nothing. **The updater never downloads or executes the
+installer.** Downloading and running the setup remain manual user actions, and the
+published `.sha256` asset can be used to verify the download.
 
 Errors are logged to `%LOCALAPPDATA%\Audiocut\updater.log` without preventing
-normal app use. A named mutex prevents duplicate updater instances. After an
-accepted install, the temporary directory is retained because the installer may
-still be reading it.
+normal app use. A named mutex prevents duplicate updater prompts. No temporary
+installer directory is created.

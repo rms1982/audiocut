@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
-    Checks for and installs Audiocut updates without blocking the application.
+    Checks for Audiocut updates and offers a download link.
 
 .DESCRIPTION
     The release must contain exactly one audiocut-windows-setup.exe asset and
-    one audiocut-windows-setup.exe.sha256 asset. The downloaded installer is
-    never run unless its SHA256 and Authenticode signature both verify.
+    one audiocut-windows-setup.exe.sha256 asset. The updater never downloads or
+    installs the installer. After explicit acceptance, it opens the release's
+    HTTPS download URL in the default browser.
 #>
 [CmdletBinding()]
 param(
@@ -108,8 +109,6 @@ function Get-InstalledAudiocutVersion {
 function Invoke-AudiocutUpdate {
     $mutex = $null
     $mutexAcquired = $false
-    $tempDir = $null
-    $installerStarted = $false
 
     try {
         # Local means per Windows session; the startup shortcut normally uses
@@ -158,53 +157,24 @@ function Invoke-AudiocutUpdate {
             throw 'The release must contain exactly one setup executable and one matching .sha256 asset.'
         }
 
-        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("AudiocutUpdater-{0}" -f [guid]::NewGuid().ToString('N'))
-        [void][System.IO.Directory]::CreateDirectory($tempDir)
-        $setupPath = Join-Path $tempDir 'audiocut-windows-setup.exe'
-        $checksumPath = Join-Path $tempDir 'audiocut-windows-setup.exe.sha256'
-        $downloadHeaders = @{ 'User-Agent' = 'Audiocut-Updater' }
-
-        Invoke-WebRequest `
-            -Uri ([string]$setupAssets[0].browser_download_url) `
-            -OutFile $setupPath `
-            -Headers $downloadHeaders `
-            -UseBasicParsing `
-            -TimeoutSec 120
-        Invoke-WebRequest `
-            -Uri ([string]$checksumAssets[0].browser_download_url) `
-            -OutFile $checksumPath `
-            -Headers $downloadHeaders `
-            -UseBasicParsing `
-            -TimeoutSec 30
-
-        $checksumText = [System.IO.File]::ReadAllText($checksumPath)
-        $hashMatches = [regex]::Matches($checksumText, '(?i)\b[0-9a-f]{64}\b')
-        if ($hashMatches.Count -ne 1) {
-            throw 'The .sha256 asset must contain exactly one SHA256 hash.'
+        $downloadUrl = [string]$setupAssets[0].browser_download_url
+        $downloadUri = $null
+        if (-not [uri]::TryCreate($downloadUrl, [System.UriKind]::Absolute, [ref]$downloadUri)) {
+            throw 'The release did not provide a valid download URL.'
         }
-        $expectedHash = $hashMatches[0].Value.ToLowerInvariant()
-        $actualHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($actualHash -ne $expectedHash) {
-            throw 'The downloaded installer SHA256 does not match the release .sha256 asset.'
+        if ($downloadUri.Scheme -ne 'https' -or $downloadUri.Host -ne 'github.com') {
+            throw 'The release download URL must use HTTPS on github.com.'
         }
 
-        # Get-AuthenticodeSignature is a Windows PowerShell cmdlet. Both a
-        # valid status and a signer certificate are required; Never bypass this.
-        $signature = Get-AuthenticodeSignature -FilePath $setupPath -ErrorAction Stop
-        if ($null -eq $signature -or $signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate) {
-            throw ("The downloaded installer does not have a valid Authenticode signature ({0})." -f $signature.Status)
-        }
-        Write-UpdaterLog 'Installer SHA256 and Authenticode signature verified.'
-
-        # Reject is the default button. No prompt is shown for network, version,
-        # checksum, or signature failures.
+        # This prompt only offers a link. Reject is the default button, and no
+        # file is downloaded or executed by the updater.
         $spanish = ([System.Globalization.CultureInfo]::CurrentUICulture.Name -like 'es*')
         if ($spanish) {
-            $caption = 'Actualizacion de Audiocut'
-            $message = "audiocut $latestVersion esta disponible (version instalada: $installedVersion).`n`nDeseas instalar la actualizacion?"
+            $caption = 'Nueva version de Audiocut'
+            $message = "Audiocut $latestVersion esta disponible (version instalada: $installedVersion).`n`nDescarga: $downloadUrl`n`nAbrir el enlace de descarga?"
         } else {
-            $caption = 'Audiocut update'
-            $message = "audiocut $latestVersion is available (installed version: $installedVersion).`n`nAccept the update?"
+            $caption = 'New Audiocut version'
+            $message = "Audiocut $latestVersion is available (installed version: $installedVersion).`n`nDownload: $downloadUrl`n`nOpen the download link?"
         }
         [void][System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms')
         $answer = [System.Windows.Forms.MessageBox]::Show(
@@ -215,19 +185,12 @@ function Invoke-AudiocutUpdate {
             [System.Windows.Forms.MessageBoxDefaultButton]::Button2
         )
         if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) {
-            Write-UpdaterLog 'The user rejected the update.'
+            Write-UpdaterLog 'The user dismissed the update notification.'
             return
         }
 
-        # This is the only process-start operation in the script, and it is
-        # reachable only after both integrity checks and explicit acceptance.
-        Start-Process `
-            -FilePath $setupPath `
-            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1') `
-            -WorkingDirectory $tempDir `
-            -ErrorAction Stop
-        $installerStarted = $true
-        Write-UpdaterLog ("Started the verified installer; temporary files remain in {0}." -f $tempDir)
+        Start-Process -FilePath $downloadUrl -ErrorAction Stop
+        Write-UpdaterLog 'The user opened the download link; no installer was started.'
     } catch {
         # Updating is optional: log and return so the normal app can continue.
         Write-UpdaterLog ("Update check failed: {0}" -f $_.Exception.Message)
@@ -237,10 +200,6 @@ function Invoke-AudiocutUpdate {
         }
         if ($null -ne $mutex) {
             try { $mutex.Dispose() } catch { }
-        }
-        # Do not delete a directory while its installer may still be reading it.
-        if ($null -ne $tempDir -and -not $installerStarted) {
-            try { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction Stop } catch { }
         }
     }
 }

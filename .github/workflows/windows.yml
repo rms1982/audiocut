@@ -95,7 +95,7 @@ jobs:
             -QtPath $env:QT_ROOT_DIR `
             -FfmpegPath $ffmpegDir `
             -AppExePath "$env:GITHUB_WORKSPACE\build\bin\audiocut.exe" `
-            -AppVersion '0.1.0' `
+            -AppVersion '0.2.0' `
             -InnoSetupPath $env:INNO_SETUP_PATH
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -119,6 +119,23 @@ jobs:
           $command = (Get-Item -LiteralPath "$key\command").GetValue('')
           if ($command -ne $expectedCommand) {
             throw "Unexpected context-menu command: $command (expected: $expectedCommand)"
+          }
+
+          $versionOutput = & (Join-Path $installDir 'audiocut.exe') --version 2>&1 | Out-String
+          if ($versionOutput -notmatch 'audiocut\s+0\.2\.0') {
+            throw "Unexpected installed version output: $versionOutput"
+          }
+          $updaterPath = Join-Path $installDir 'updater.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($updaterPath, [ref]$tokens, [ref]$parseErrors)
+          if (@($parseErrors).Count -ne 0) { throw ($parseErrors | Out-String) }
+          $updater = Get-Content -LiteralPath $updaterPath -Raw
+          if ($updater -match 'Invoke-WebRequest|Get-AuthenticodeSignature|/VERYSILENT') {
+            throw 'The packaged updater still contains automatic download/install logic.'
+          }
+          if ($updater -notmatch 'Start-Process -FilePath \$downloadUrl') {
+            throw 'The packaged updater does not open the download link.'
           }
 
           $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'unins*.exe' -File | Select-Object -First 1
