@@ -29,10 +29,12 @@ bool write(const QString &path, const QByteArray &contents) {
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
 }
 
+#ifndef Q_OS_WIN
 int lines(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
 }
+#endif
 
 // The window's item with this objectName. What a Repeater, ListView or Loader
 // makes isn't a QObject child of the window, so findChild never finds it; walk
@@ -67,6 +69,7 @@ void dragItem(QQuickWindow *window, QQuickItem *item, const QPoint &delta) {
     QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
 }
 
+#ifndef Q_OS_WIN
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
@@ -75,6 +78,7 @@ QString fakeHyprctl(const QString &directory) {
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
+#endif
 
 QJsonObject readCatalog(const QString &path) {
     QFile file(path);
@@ -256,7 +260,13 @@ class AudiocutTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void initTestCase() {
+#ifdef Q_OS_WIN
+        QQuickStyle::setStyle("FluentWinUI3");
+#else
+        QQuickStyle::setStyle("Material");
+#endif
+    }
 
     void probeReadsAudioAndWaveform() {
         QTemporaryDir dir;
@@ -386,6 +396,7 @@ private slots:
         QVERIFY(theme.light());
     }
 
+#ifndef Q_OS_WIN
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         // The fake Hyprland lives outside the theme directory, whose changes
         // the Theme also follows.
@@ -428,6 +439,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
         QTRY_COMPARE(theme.radius(), 8);
     }
+#endif
 
     void translatorFallsBackToEnglish() {
         QTemporaryDir dir;
@@ -448,6 +460,26 @@ private slots:
         QCOMPARE(translator.translate("Main", "Open"), QString("Abrir"));
         QVERIFY(translator.translate("Main", "Quit").isNull());
     }
+
+    void translatorNormalizesLocaleCodes() {
+        QCOMPARE(Translator::normalizeLanguageCode(" es_ES "), QString("es-ES"));
+        QCOMPARE(Translator::normalizeLanguageCode("pt_BR"), QString("pt-BR"));
+
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "es_ES\n"));
+        QVERIFY(write(dir.path() + "/es.json", R"({"Save": "Guardar"})"));
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("es-ES"));
+        QCOMPARE(translator.translate("Main", "Save"), QString("Guardar"));
+    }
+
+#ifdef Q_OS_WIN
+    void translatorUsesSystemUiLanguage() {
+        Translator translator;
+        QVERIFY(!translator.language().contains(QLatin1Char('_')));
+        QVERIFY(!translator.isEmpty());
+    }
+#endif
 
     void translatorSeesAFirstPick() {
         // Before the first pick there is no ~/.config/omarchy to watch.
@@ -565,6 +597,11 @@ private slots:
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
+#ifdef Q_OS_WIN
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("FluentWinUI3"));
+#else
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("Material"));
+#endif
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));

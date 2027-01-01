@@ -88,6 +88,25 @@ exportan WAV reales en los dos modos. Para probar la instalación local:
 cmake --install build --prefix ~/.local
 ```
 
+## Windows 11
+
+El puerto nativo usa Qt 6/Widgets para los diálogos de archivos, el idioma de
+interfaz de Windows (`uiLanguages`) y el estilo **FluentWinUI3** de Windows 11.
+Omarchy conserva su estilo Material y su selector de idioma. El empaquetado
+incluye FFmpeg junto al ejecutable. La compilación de desarrollo se publica sin
+firma, por lo que Windows puede mostrar
+una advertencia de SmartScreen. Al abrir la app, el actualizador comprueba si hay
+una versión posterior y ofrece su enlace de descarga; **no instala nada
+automáticamente**.
+
+El instalador por usuario añade **«Recortar con Audiocut»** al menú contextual de
+los archivos que Windows reconoce como audio y abre el seleccionado directamente.
+En Windows 11 puede aparecer dentro de **«Mostrar más opciones»**. La entrada se
+elimina al desinstalar la aplicación.
+
+Las instrucciones de compilación, instalador por usuario y actualizador están en
+[packaging/windows/README.md](packaging/windows/README.md).
+
 ## Licencia
 
 MIT. Las partes adaptadas de Omacut conservan su atribución en el código y en

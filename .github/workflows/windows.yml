@@ -1,0 +1,160 @@
+name: Windows 11
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test Windows installer
+    # Keep the runner and generator aligned with Qt's msvc2022_64 kit.
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          vsversion: '2022'
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          dir: '${{ runner.temp }}/qt'
+          archives: 'qtbase qtsvg qtdeclarative'
+          modules: 'qtmultimedia'
+
+      - name: Install FFmpeg and Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $depsDir = Join-Path $env:RUNNER_TEMP 'audiocut-deps'
+          [void][System.IO.Directory]::CreateDirectory($depsDir)
+
+          $ffmpegZip = Join-Path $depsDir 'ffmpeg.zip'
+          Invoke-WebRequest `
+            -Uri 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip' `
+            -OutFile $ffmpegZip
+          $ffmpegRoot = Join-Path $depsDir 'ffmpeg'
+          Expand-Archive -LiteralPath $ffmpegZip -DestinationPath $ffmpegRoot -Force
+          $ffmpegExe = Get-ChildItem -LiteralPath $ffmpegRoot -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if ($null -eq $ffmpegExe) { throw 'Could not locate ffmpeg.exe in the downloaded FFmpeg archive.' }
+          $ffmpegDir = Split-Path -Parent $ffmpegExe.FullName
+          if (-not (Test-Path -LiteralPath (Join-Path $ffmpegDir 'ffprobe.exe') -PathType Leaf)) {
+            throw 'The downloaded FFmpeg archive does not contain ffprobe.exe beside ffmpeg.exe.'
+          }
+          'FFMPEG_DIR={0}' -f $ffmpegDir | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $innoExe = Join-Path $depsDir 'innosetup-6.7.3.exe'
+          Invoke-WebRequest `
+            -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' `
+            -OutFile $innoExe
+          $innoDir = Join-Path $depsDir 'innosetup'
+          $install = Start-Process -FilePath $innoExe `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1', "/DIR=$innoDir") `
+            -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Inno Setup installation failed with exit code $($install.ExitCode)." }
+          $iscc = Join-Path $innoDir 'ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "ISCC.exe was not installed at $iscc." }
+          'INNO_SETUP_PATH={0}' -f $iscc | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure, build and test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The test executable loads Qt's DLLs and shells out to ffprobe/ffmpeg,
+          # but neither install-qt-action nor the dependency step puts those
+          # directories on PATH, so add them for this step's child processes.
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:FFMPEG_DIR;$env:PATH"
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ffmpegDir = $env:FFMPEG_DIR
+          if ([string]::IsNullOrWhiteSpace($ffmpegDir) -or -not (Test-Path -LiteralPath (Join-Path $ffmpegDir 'ffmpeg.exe') -PathType Leaf)) {
+            throw 'FFMPEG_DIR was not provided by the dependency installation step.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:INNO_SETUP_PATH)) { throw 'INNO_SETUP_PATH was not provided by the dependency installation step.' }
+          & powershell -NoProfile -File packaging/windows/Build-WindowsInstaller.ps1 `
+            -QtPath $env:QT_ROOT_DIR `
+            -FfmpegPath $ffmpegDir `
+            -AppExePath "$env:GITHUB_WORKSPACE\build\bin\audiocut.exe" `
+            -AppVersion '0.2.1' `
+            -InnoSetupPath $env:INNO_SETUP_PATH
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test installer and context menu
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:GITHUB_WORKSPACE 'packaging\windows\dist\audiocut-windows-setup.exe'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Audiocut'
+          $key = 'HKCU:\Software\Classes\SystemFileAssociations\audio\shell\Audiocut'
+          $expectedCommand = '"' + (Join-Path $installDir 'audiocut.exe') + '" open "%1"'
+
+          $install = Start-Process -FilePath $setup `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1') -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed with exit code $($install.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $installDir 'audiocut.exe') -PathType Leaf)) {
+            throw 'The per-user installation did not create audiocut.exe.'
+          }
+          $verb = (Get-Item -LiteralPath $key).GetValue('')
+          if ($verb -ne 'Recortar con Audiocut') { throw "Unexpected context-menu label: $verb" }
+          $command = (Get-Item -LiteralPath "$key\command").GetValue('')
+          if ($command -ne $expectedCommand) {
+            throw "Unexpected context-menu command: $command (expected: $expectedCommand)"
+          }
+
+          $uninstallEntry = Get-ChildItem -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+            Where-Object { $_.GetValue('DisplayName') -eq 'Audiocut' } | Select-Object -First 1
+          if ($null -eq $uninstallEntry) { throw 'The installed application has no uninstall registry entry.' }
+          $displayVersion = $uninstallEntry.GetValue('DisplayVersion')
+          if ($displayVersion -ne '0.2.1') { throw "Unexpected installed version: $displayVersion" }
+          $updaterPath = Join-Path $installDir 'updater.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($updaterPath, [ref]$tokens, [ref]$parseErrors)
+          if (@($parseErrors).Count -ne 0) { throw ($parseErrors | Out-String) }
+          $updater = Get-Content -LiteralPath $updaterPath -Raw
+          if ($updater -match 'Invoke-WebRequest|Get-AuthenticodeSignature|/VERYSILENT') {
+            throw 'The packaged updater still contains automatic download/install logic.'
+          }
+          if ($updater -notmatch 'Start-Process -FilePath \$downloadUrl') {
+            throw 'The packaged updater does not open the download link.'
+          }
+
+          $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'unins*.exe' -File | Select-Object -First 1
+          if ($null -eq $uninstaller) { throw 'The installer did not create an uninstaller.' }
+          $uninstall = Start-Process -FilePath $uninstaller.FullName `
+            -ArgumentList @('/VERYSILENT', '/NORESTART', '/SP-1') -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstall.ExitCode)." }
+          $deadline = [DateTime]::UtcNow.AddSeconds(15)
+          while ((Test-Path -LiteralPath $key) -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+          }
+          if (Test-Path -LiteralPath $key) { throw 'The context-menu key remained after uninstall.' }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiocut-windows-installer
+          path: |
+            packaging/windows/dist/audiocut-windows-setup.exe
+            packaging/windows/dist/audiocut-windows-setup.exe.sha256
+          if-no-files-found: error

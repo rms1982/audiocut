@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Format.js" as Format
 
@@ -14,15 +13,10 @@ ApplicationWindow {
     title: backend.hasAudio ? "audiocut — " + backend.fileName : "audiocut"
     color: theme.background
 
-    Material.theme: theme.light ? Material.Light : Material.Dark
-    Material.accent: theme.accent
-    Material.background: theme.background
-    Material.foreground: theme.foreground
-
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property bool hasAudio: backend.hasAudio
-    // Material popups stay visible during their close animation. Keep the
-    // window's shortcuts disabled until that animation has completely finished.
+    // Popups stay visible during their close animation. Keep the window's
+    // shortcuts disabled until that animation has completely finished.
     readonly property bool overlayOpen: help.visible || quitDialog.visible || openConfirm.visible
     readonly property bool editing: hasAudio && !backend.busy && !overlayOpen
     readonly property string statusText: noticeText !== "" ? noticeText : backend.status
@@ -34,6 +28,26 @@ ApplicationWindow {
     property bool zoomed: false
     property string noticeText: ""
     property bool quitting: false
+
+    // Keep style-specific imports out of the shared UI. Besides selecting the
+    // platform look, these files let windeployqt discover the required plugin.
+    Loader {
+        id: platformStyle
+        source: Qt.platform.os === "windows" ? "WindowsStyle.qml" : "MaterialStyle.qml"
+        // qmllint disable missing-property
+        onLoaded: {
+            item.target = win;
+            item.theme = theme;
+        }
+        // qmllint enable missing-property
+    }
+
+    // qmllint disable missing-property
+    Component.onCompleted: {
+        if (platformStyle.item)
+            platformStyle.item.apply();
+    }
+    // qmllint enable missing-property
 
     function showNotice(text) {
         noticeText = text;
@@ -192,7 +206,6 @@ ApplicationWindow {
                     objectName: "openButton"
                     text: qsTr("Open audio")
                     enabled: !backend.busy && !win.overlayOpen
-                    Material.roundedScale: theme.radius
                     onClicked: win.openAudio()
                 }
 
@@ -209,7 +222,6 @@ ApplicationWindow {
                     text: qsTr("Precise cut (re-encode)")
                     checked: backend.precise
                     enabled: !backend.exporting
-                    Material.roundedScale: theme.radius
                     onClicked: backend.precise = checked
                 }
 
@@ -219,7 +231,6 @@ ApplicationWindow {
                     text: qsTr("Export")
                     highlighted: true
                     enabled: backend.canExport && !win.overlayOpen
-                    Material.roundedScale: theme.radius
                     onClicked: win.exportAudio()
                     contentItem: Label {
                         text: exportButton.text
@@ -293,7 +304,6 @@ ApplicationWindow {
                         objectName: "emptyOpenButton"
                         text: qsTr("Open audio")
                         highlighted: true
-                        Material.roundedScale: theme.radius
                         onClicked: win.openAudio()
                         contentItem: Label {
                             text: emptyOpenButton.text
@@ -320,7 +330,6 @@ ApplicationWindow {
                     objectName: "goStartButton"
                     text: "|←"
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: backend.seek(backend.selectionStart)
                     HoverHandler { id: goStartHover }
                     ToolTip.visible: goStartHover.hovered && enabled
@@ -335,7 +344,6 @@ ApplicationWindow {
                     rightPadding: 12
                     text: "−1 s"
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: win.jumpPlayhead(-1)
                 }
 
@@ -344,7 +352,6 @@ ApplicationWindow {
                     objectName: "playButton"
                     text: backend.playing ? qsTr("Pause") : qsTr("Play")
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: backend.togglePlay()
                 }
 
@@ -356,7 +363,6 @@ ApplicationWindow {
                     rightPadding: 12
                     text: "+1 s"
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: win.jumpPlayhead(1)
                 }
 
@@ -365,7 +371,6 @@ ApplicationWindow {
                     objectName: "goEndButton"
                     text: "→|"
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: backend.seek(backend.selectionEnd)
                     HoverHandler { id: goEndHover }
                     ToolTip.visible: goEndHover.hovered && enabled
@@ -430,7 +435,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     text: qsTr("Mark start")
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: backend.setSelectionStart(backend.position)
                 }
 
@@ -468,7 +472,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     text: qsTr("Mark end")
                     enabled: win.editing
-                    Material.roundedScale: theme.radius
                     onClicked: backend.setSelectionEnd(backend.position)
                 }
             }

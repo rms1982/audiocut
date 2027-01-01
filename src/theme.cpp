@@ -4,8 +4,10 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPalette>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <cmath>
@@ -45,7 +47,8 @@ double luminance(const QColor &c) {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
+      m_systemTheme(directory.isEmpty()) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -55,7 +58,11 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     // Corners follow Hyprland's effective rounding, which themes and personal
     // overrides can both set, so ask hyprctl rather than reading its config.
     // Without Hyprland the corners stay sharp, like Omarchy's default.
+#ifdef Q_OS_WIN
+    const bool hyprland = false;
+#else
     const bool hyprland = directory.isEmpty() && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE");
+#endif
     m_hyprctl = !hyprctl.isEmpty() ? hyprctl : hyprland ? QStandardPaths::findExecutable("hyprctl") : QString();
     m_roundingTimeout.setSingleShot(true);
     m_roundingTimeout.setInterval(500);
@@ -190,6 +197,27 @@ void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
         m_watcher.removePaths(paths);
+
+#ifdef Q_OS_WIN
+    if (m_systemTheme) {
+        const QPalette palette = QGuiApplication::palette();
+        const QColor window = palette.color(QPalette::Window);
+        Palette system;
+        system.colors = fallbackColors();
+        system.colors[QStringLiteral("accent")] = palette.color(QPalette::Highlight);
+        system.colors[QStringLiteral("background")] = window;
+        system.colors[QStringLiteral("foreground")] = palette.color(QPalette::WindowText);
+        system.colors[QStringLiteral("selection")] = palette.color(QPalette::Highlight);
+        system.colors[QStringLiteral("muted")] = palette.color(QPalette::Mid);
+        system.light = window.lightness() > 127;
+        if (system.colors != m_colors || system.light != m_light) {
+            m_colors = system.colors;
+            m_light = system.light;
+            emit changed();
+        }
+        return;
+    }
+#endif
 
     // A theme switch replaces symlinks and files, so watch the parents too and
     // re-arm after every change. Watching the nearest existing ancestor means
